@@ -2,7 +2,7 @@
 
 A composite GitHub Action that installs a SHA-256-verified static `tektite` binary for fast CI checks (`tektite fmt --check`, `tektite check`, `tektite lint`, `tektite test`, and `tektite build --standalone`) without requiring a Nix daemon, and optionally wires GitHub Actions caching for `TEKTITE_CACHE_DIR`.
 
-Prebuilt binaries support `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin`. By default the action downloads the bundled, checksum-pinned `tektite` 0.1.1 release from `static.g7c.us` (falling back to GitHub Releases if unavailable) and verifies its SHA-256 before placing it on `PATH`.
+Prebuilt binaries support `x86_64-linux`, `aarch64-linux`, and `aarch64-darwin`. By default the action downloads the bundled, checksum-pinned `tektite` 0.1.2 release from `static.g7c.us` (falling back to GitHub Releases if unavailable) and verifies its SHA-256 before placing it on `PATH`.
 
 For full reproducible C11 static musl builds or multi-target Nix packaging with `buildTektite`, use [`jix/setup`](../../jix/setup/) instead.
 
