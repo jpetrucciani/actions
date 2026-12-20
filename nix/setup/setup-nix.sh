@@ -45,6 +45,7 @@ if [[ -n ${SETUP_NIX_EXTRA_CONFIG:-} ]]; then
 fi
 
 reused=true
+installed_daemon=false
 nix_bin=
 if ! command -v nix >/dev/null; then
   for profile in "${NIX_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/nix}/profile" \
@@ -109,6 +110,7 @@ if ! command -v nix >/dev/null; then
     fi
     "$work_dir/$release/install" --daemon --yes --no-channel-add \
       --daemon-user-count "$((2 * cores))" --nix-extra-conf-file "$work_dir/nix.conf"
+    installed_daemon=true
     nix_bin=/nix/var/nix/profiles/default/bin
     # Both processes read /etc/nix/nix.conf. Avoid appending the extra settings twice.
     job_config=${NIX_CONFIG:-}
@@ -124,7 +126,23 @@ if [[ -n ${SETUP_NIX_GITHUB_TOKEN:-} ]]; then
   job_config+=$'\n'"access-tokens = github.com=$SETUP_NIX_GITHUB_TOKEN"
 fi
 export NIX_CONFIG=$job_config
-nix store info
+if [[ $installed_daemon == true ]]; then
+  # Wait for launchd/systemd to bind the Nix daemon socket after a fresh multi-user install.
+  daemon_ready=false
+  for _ in $(seq 1 30); do
+    if [[ -S /nix/var/nix/daemon-socket/socket ]] && nix store info >/dev/null 2>&1; then
+      daemon_ready=true
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ $daemon_ready != true ]]; then
+    echo "Nix daemon socket did not become ready in time" >&2
+  fi
+  nix store info
+else
+  nix store info
+fi
 version=$(nix --version)
 version=${version##* }
 delimiter="NIX_CONFIG_${work_dir##*.}"

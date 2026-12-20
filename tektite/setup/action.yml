@@ -1,0 +1,62 @@
+name: Setup tektite
+description: Install a checksummed static tektite binary for fast checks, tests, and standalone builds, with optional BLAKE3 cache wiring.
+inputs:
+  version:
+    description: Pinned tektite version to install (for example 0.1.1). Requires sha256 when overriding the bundled default.
+  sha256:
+    description: Expected SHA-256 checksum (64-char hex or sha256-... SRI) for the platform binary when version is set.
+  manifest-file:
+    description: Path to a JSON release manifest (such as tektite-static.json) with version and per-system hashes.
+  base-url:
+    description: HTTPS base URL for tektite static binary releases.
+    default: 'https://static.g7c.us/tektite'
+  cache:
+    description: Enable GitHub Actions caching for TEKTITE_CACHE_DIR (BLAKE3 incremental check/test cache).
+    default: 'false'
+  cache-dir:
+    description: Directory exported as TEKTITE_CACHE_DIR. Defaults to runner.temp/tektite-cache when cache is true.
+  lock-file:
+    description: Optional tektite.lock path used to salt the cache key when cache is true.
+    default: 'tektite.lock'
+  cache-key-prefix:
+    description: Prefix for tektite GitHub Actions cache keys.
+    default: 'tektite'
+outputs:
+  version:
+    description: The version of tektite available to subsequent steps.
+    value: ${{ steps.tektite.outputs.version }}
+  reused:
+    description: Whether tektite was reused from PATH or the runner cache.
+    value: ${{ steps.tektite.outputs.reused }}
+  bin:
+    description: Path to the tektite executable.
+    value: ${{ steps.tektite.outputs.bin }}
+  cache-dir:
+    description: Resolved TEKTITE_CACHE_DIR path (empty if caching is disabled and cache-dir was not set).
+    value: ${{ steps.tektite.outputs.cache-dir }}
+runs:
+  using: composite
+  steps:
+    - id: tektite
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/setup-tektite.sh"
+      env:
+        SETUP_TEKTITE_VERSION: ${{ inputs.version }}
+        SETUP_TEKTITE_SHA256: ${{ inputs.sha256 }}
+        SETUP_TEKTITE_MANIFEST_FILE: ${{ inputs.manifest-file }}
+        SETUP_TEKTITE_BASE_URL: ${{ inputs.base-url }}
+        SETUP_TEKTITE_CACHE: ${{ inputs.cache }}
+        SETUP_TEKTITE_CACHE_DIR: ${{ inputs.cache-dir }}
+        SETUP_TEKTITE_LOCK_FILE: ${{ inputs.lock-file }}
+        SETUP_TEKTITE_CACHE_KEY_PREFIX: ${{ inputs.cache-key-prefix }}
+        SETUP_TEKTITE_CACHE_SALT: ${{ github.sha }}
+        SETUP_TEKTITE_RUNNER_OS: ${{ runner.os }}
+    - name: Cache tektite BLAKE3 incremental cache
+      if: ${{ inputs.cache == 'true' && steps.tektite.outputs.cache-key != '' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.tektite.outputs.cache-dir }}
+        key: ${{ steps.tektite.outputs.cache-key }}
+        restore-keys: |
+          ${{ steps.tektite.outputs.cache-restore-key }}
+          ${{ steps.tektite.outputs.cache-fallback-key }}

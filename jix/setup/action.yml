@@ -1,0 +1,120 @@
+name: Setup jix
+description: Install a checksummed static jix binary, optionally configure Nix, and wire split jix caches.
+inputs:
+  version:
+    description: Pinned jix version to install (for example 0.5.1). Requires sha256 when overriding the bundled default.
+  sha256:
+    description: Expected SHA-256 checksum (64-char hex or sha256-... SRI) for the platform binary when version is set.
+  manifest-file:
+    description: Path to a JSON release manifest (such as pkgs/cli/jix-static.json) with version and per-system hashes.
+  base-url:
+    description: HTTPS base URL for jix static binary releases.
+    default: 'https://static.g7c.us/jix'
+  install-nix:
+    description: Also install or configure Nix via nix/setup so real builds have a nix-daemon.
+    default: 'true'
+  no-nix:
+    description: Export JIX_NO_NIX=1 to force Nix-less locked-flake evaluation.
+    default: 'false'
+  use-g7c-cache:
+    description: Add cache.g7c.us as a substituter with its public signing key when install-nix is true.
+    default: 'true'
+  extra-nix-config:
+    description: Additional nix.conf settings passed to nix/setup when install-nix is true.
+  github-token:
+    description: Token for GitHub fetches. Passed to nix/setup or written to NIX_CONFIG for jix. Set to empty string to skip.
+    default: ${{ github.token }}
+  trust-runner:
+    description: Trust the runner account in a freshly installed daemon when install-nix is true.
+    default: 'false'
+  cache:
+    description: Enable split GitHub Actions caching for jix flake sources and L1.5/L2 evaluation caches.
+    default: 'false'
+  cache-sources:
+    description: Cache unpacked locked flake inputs (<cache-dir>/flake-sources) on an exact flake.lock key when cache is true.
+    default: 'true'
+  cache-eval:
+    description: Cache L1.5 (eval.redb) and L2 (l2/) evaluation caches when cache is true.
+    default: 'true'
+  cache-dir:
+    description: Directory exported as JIX_CACHE_DIR. Defaults to runner.temp/jix-cache when cache is true.
+  flake-lock:
+    description: Path to flake.lock used to key jix caches when cache is true.
+    default: 'flake.lock'
+  cache-key-prefix:
+    description: Prefix for jix GitHub Actions cache keys.
+    default: 'jix'
+  l15-cache-url:
+    description: Optional HTTPS URL to a .jixl15.gz bundle exported as JIX_L15_CACHE_URL for one-time L1.5 bootstrap.
+outputs:
+  version:
+    description: The version of jix available to subsequent steps.
+    value: ${{ steps.jix.outputs.version }}
+  reused:
+    description: Whether jix was reused from PATH or the runner cache.
+    value: ${{ steps.jix.outputs.reused }}
+  bin:
+    description: Path to the jix executable.
+    value: ${{ steps.jix.outputs.bin }}
+  cache-dir:
+    description: Resolved JIX_CACHE_DIR path (empty if caching is disabled and cache-dir was not set).
+    value: ${{ steps.jix.outputs.cache-dir }}
+  nix-version:
+    description: The version of Nix configured when install-nix is true (empty otherwise).
+    value: ${{ steps.nix.outputs.version }}
+  nix-reused:
+    description: Whether Nix was reused when install-nix is true.
+    value: ${{ steps.nix.outputs.reused }}
+runs:
+  using: composite
+  steps:
+    - id: nix
+      shell: bash
+      run: |
+        case "$SETUP_JIX_INSTALL_NIX" in
+        true) exec bash "$GITHUB_ACTION_PATH/../../nix/setup/setup-nix.sh" ;;
+        false) printf 'version=\nreused=false\n' >>"$GITHUB_OUTPUT" ;;
+        *)
+          echo 'install-nix must be true or false' >&2
+          exit 2
+          ;;
+        esac
+      env:
+        SETUP_JIX_INSTALL_NIX: ${{ inputs.install-nix }}
+        SETUP_NIX_USE_G7C_CACHE: ${{ inputs.use-g7c-cache }}
+        SETUP_NIX_EXTRA_CONFIG: ${{ inputs.extra-nix-config }}
+        SETUP_NIX_GITHUB_TOKEN: ${{ inputs.github-token }}
+        SETUP_NIX_TRUST_RUNNER: ${{ inputs.trust-runner }}
+    - id: jix
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/setup-jix.sh"
+      env:
+        SETUP_JIX_VERSION: ${{ inputs.version }}
+        SETUP_JIX_SHA256: ${{ inputs.sha256 }}
+        SETUP_JIX_MANIFEST_FILE: ${{ inputs.manifest-file }}
+        SETUP_JIX_BASE_URL: ${{ inputs.base-url }}
+        SETUP_JIX_INSTALL_NIX: ${{ inputs.install-nix }}
+        SETUP_JIX_NO_NIX: ${{ inputs.no-nix }}
+        SETUP_JIX_GITHUB_TOKEN: ${{ inputs.github-token }}
+        SETUP_JIX_CACHE: ${{ inputs.cache }}
+        SETUP_JIX_CACHE_SOURCES: ${{ inputs.cache-sources }}
+        SETUP_JIX_CACHE_EVAL: ${{ inputs.cache-eval }}
+        SETUP_JIX_CACHE_DIR: ${{ inputs.cache-dir }}
+        SETUP_JIX_FLAKE_LOCK: ${{ inputs.flake-lock }}
+        SETUP_JIX_CACHE_KEY_PREFIX: ${{ inputs.cache-key-prefix }}
+        SETUP_JIX_L15_CACHE_URL: ${{ inputs.l15-cache-url }}
+        SETUP_JIX_RUNNER_OS: ${{ runner.os }}
+    - name: Cache jix flake sources
+      if: ${{ inputs.cache == 'true' && inputs.cache-sources == 'true' && steps.jix.outputs.cache-sources-key != '' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.jix.outputs.cache-dir }}/flake-sources
+        key: ${{ steps.jix.outputs.cache-sources-key }}
+    - name: Cache jix L1.5 and L2 caches
+      if: ${{ inputs.cache == 'true' && inputs.cache-eval == 'true' && steps.jix.outputs.cache-eval-key != '' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.jix.outputs.cache-dir }}/eval.redb
+          ${{ steps.jix.outputs.cache-dir }}/l2
+        key: ${{ steps.jix.outputs.cache-eval-key }}

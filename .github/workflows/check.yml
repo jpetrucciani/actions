@@ -14,6 +14,8 @@ jobs:
         runner: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: ./nix/setup
       - run: nix flake check --print-build-logs --no-write-lock-file
       - name: Add a test output
@@ -32,3 +34,96 @@ jobs:
         env:
           OUTPUT_PATH: ${{ steps.output.outputs.path }}
         run: nix store verify --store "file://$RUNNER_TEMP/cache" "$OUTPUT_PATH"
+
+  jix-nixless:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./jix/setup
+        with:
+          install-nix: false
+          no-nix: true
+          cache: true
+      - name: Verify Nix-less jix setup
+        shell: bash
+        env:
+          SETUP_BIN: ${{ steps.setup.outputs.bin }}
+          SETUP_NIX_VERSION: ${{ steps.setup.outputs.nix-version }}
+        run: |
+          test -z "$SETUP_NIX_VERSION"
+          test "$JIX_NO_NIX" = '1'
+          test -d "$JIX_CACHE_DIR"
+          test -x "$SETUP_BIN"
+          test -L "$(dirname "$SETUP_BIN")/jix-lsp"
+          test -L "$(dirname "$SETUP_BIN")/jix-comma"
+          test "$(jix eval --cache --expr '1 + 1')" = '2'
+
+  jix-with-nix:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./jix/setup
+        with:
+          install-nix: true
+          cache: true
+      - name: Verify combined Nix and jix setup
+        shell: bash
+        env:
+          SETUP_NIX_VERSION: ${{ steps.setup.outputs.nix-version }}
+          SETUP_JIX_VERSION: ${{ steps.setup.outputs.version }}
+        run: |
+          test -n "$SETUP_NIX_VERSION"
+          test -n "$SETUP_JIX_VERSION"
+          test -d "$JIX_CACHE_DIR"
+          test "$(jix eval --cache --expr '1 + 1')" = '2'
+          jix flake check --no-build --no-write-lock-file
+
+  tektite:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./tektite/setup
+        with:
+          cache: true
+      - name: Verify tektite setup
+        shell: bash
+        env:
+          SETUP_BIN: ${{ steps.setup.outputs.bin }}
+          SETUP_VERSION: ${{ steps.setup.outputs.version }}
+        run: |
+          test -n "$SETUP_VERSION"
+          test -d "$TEKTITE_CACHE_DIR"
+          test -x "$SETUP_BIN"
+          cat >"$RUNNER_TEMP/smoke.tek" <<'EOF'
+          pub fn main() -> i64 {
+              let _ = str_print("tektite-action-ok")
+              return 0
+          }
+          EOF
+          tektite check "$RUNNER_TEMP/smoke.tek"
+          tektite build --standalone --release "$RUNNER_TEMP/smoke.tek" -o "$RUNNER_TEMP/smoke"
+          test "$("$RUNNER_TEMP/smoke")" = 'tektite-action-ok'

@@ -32,3 +32,17 @@ read_config |
     (.substituters.value | index("https://cache.g7c.us") == null)
     and (.["trusted-public-keys"].value | all(startswith("cache.g7c.us:") | not))
   ' >/dev/null
+
+: >"$GITHUB_ENV"
+SETUP_NIX_USE_G7C_CACHE=false SETUP_NIX_GITHUB_TOKEN=ghs_test_token bash "$action_dir/setup-nix.sh"
+grep -Fq 'access-tokens = github.com=ghs_test_token' "$GITHUB_ENV"
+
+expect_failure() {
+  if bash "$action_dir/setup-nix.sh" >/dev/null 2>&1; then
+    echo "Expected setup-nix.sh to fail for: $*" >&2
+    exit 1
+  fi
+}
+
+SETUP_NIX_USE_G7C_CACHE=maybe expect_failure 'invalid use-g7c-cache'
+SETUP_NIX_TRUST_RUNNER=maybe expect_failure 'invalid trust-runner'
