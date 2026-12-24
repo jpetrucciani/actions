@@ -2,7 +2,7 @@ name: Setup tektite
 description: Install a checksummed static tektite binary for fast checks, tests, and standalone builds, with optional BLAKE3 cache wiring.
 inputs:
   version:
-    description: Pinned tektite version to install (for example 0.1.2). Requires sha256 when overriding the bundled default.
+    description: Pinned tektite version to install (for example 0.2.2). Requires sha256 when overriding the bundled default.
   sha256:
     description: Expected SHA-256 checksum (64-char hex or sha256-... SRI) for the platform binary when version is set.
   manifest-file:
