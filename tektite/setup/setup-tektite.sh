@@ -5,7 +5,7 @@ set -euo pipefail
 : "${GITHUB_PATH:?Set GITHUB_PATH to the runner PATH file}"
 : "${GITHUB_OUTPUT:?Set GITHUB_OUTPUT to the runner output file}"
 
-DEFAULT_VERSION=0.3.0
+DEFAULT_VERSION=0.3.2
 DEFAULT_BASE_URL='https://static.g7c.us/tektite'
 
 validate_bool() {
@@ -119,13 +119,13 @@ detect_system() {
 bundled_checksum() {
   case "$1:$2" in
   "$DEFAULT_VERSION:x86_64-linux")
-    printf '3258a9004dec0c6748ef7e62b9bbf224834c975622f8581779e684630b9c3ef2\n'
+    printf '9b5a2b556c19a737e5b814d54473eedfb55e5edc52fb23149331ccb7bd99eec0\n'
     ;;
   "$DEFAULT_VERSION:aarch64-linux")
-    printf 'c33fbddacae7dc831401440118c58b0c89e606005b55cfd245d33c80c31e5bdf\n'
+    printf '35519101b1d18813733e1f2d356345f7695e4f794c6163c944a533855c8e7f1e\n'
     ;;
   "$DEFAULT_VERSION:aarch64-darwin")
-    printf '2798bf94e181a2fd6870af1defb4cc6eeccd0775aef0404624dd1c6d8a9fded4\n'
+    printf '7f553b2ace426ce64db1bd8cc2c18c62e8e505059671ccdd03de5dde4aa0d618\n'
     ;;
   *) return 1 ;;
   esac
