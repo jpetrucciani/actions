@@ -1,0 +1,19 @@
+[env]
+kind = "flake"
+inputs = ["flake.nix", "flake.lock", "default.nix"]
+
+[checks]
+# jfmt can rewrite files before reporting a formatting failure.
+fmt = { cmd = "jfmt --ci --walk git", group = "format", retry = false }
+actionlint = { cmd = "actionlint .github/workflows/*.yml", group = "actions", after = ["fmt"], retry = false }
+zizmor = { cmd = "zizmor --offline --min-severity=medium .github/workflows ./*/*/action.yml", group = "security", after = ["fmt"], retry = false }
+lint-actions = { cmd = "python3 scripts/lint-actions.py", group = "actions", retry = false }
+shellcheck = { cmd = "find . -maxdepth 4 -not -path './.git/*' -not -path './.direnv/*' -not -path './.bezel/*' -name '*.sh' -exec shellcheck {} +", group = "shell", after = ["fmt"], retry = false }
+test = { cmd = "actions-test", group = "tests", after = ["fmt"], retry = false }
+
+[risk]
+# Daemon trust, signing keys and the security policy need extra review.
+high = [".github/workflows/**", "nix/setup/setup-nix.sh", "nix/publish-cache/publish-nix-cache.sh", "scripts/lint-actions.py"]
+# Bundled pins share files with installer logic, so even small bumps warrant review.
+medium = ["jix/setup/setup-jix.sh", "tektite/setup/setup-tektite.sh", "*/*/action.yml", "flake.lock"]
+generated = ["flake.lock"]
