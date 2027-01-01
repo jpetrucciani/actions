@@ -11,6 +11,7 @@ import tempfile
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+IGNORED_DIRS = {".git", ".direnv", ".bezel"}
 SHA_PIN_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 INPUT_REF_RE = re.compile(r"\binputs\.([A-Za-z0-9_-]+)\b")
 STEP_OUT_REF_RE = re.compile(r"\bsteps\.([A-Za-z0-9_-]+)\.outputs\.([A-Za-z0-9_-]+)\b")
@@ -22,7 +23,7 @@ def find_action_files() -> list[pathlib.Path]:
     return sorted(
         p
         for p in ROOT.rglob("action.yml")
-        if ".git" not in p.parts and ".direnv" not in p.parts
+        if IGNORED_DIRS.isdisjoint(p.relative_to(ROOT).parts)
     )
 
 
@@ -175,7 +176,7 @@ def validate_markdown_links(errors: list[str]) -> None:
     md_files = sorted(
         p
         for p in ROOT.rglob("*.md")
-        if ".git" not in p.parts and ".direnv" not in p.parts
+        if IGNORED_DIRS.isdisjoint(p.relative_to(ROOT).parts)
     )
     for md in md_files:
         rel = md.relative_to(ROOT)
