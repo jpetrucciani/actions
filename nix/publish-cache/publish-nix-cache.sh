@@ -47,14 +47,18 @@ if [[ -n ${NIX_CACHE_SIGNING_KEY:-} ]]; then
   esac
   # Nix expects a key file. Pass its path via the URL and keep the key out of arguments.
   umask 077
-  key_dir=$(mktemp -d /tmp/nix-cache-signing.XXXXXXXX)
+  key_dir=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nix-cache-signing.XXXXXXXX")
   trap 'rm -rf -- "$key_dir"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   printf '%s\n' "$NIX_CACHE_SIGNING_KEY" >"$key_dir/key"
+  # Escape query delimiters in the runner's temporary directory.
+  key_path=${key_dir//%/%25}/key
+  key_path=${key_path//&/%26}
+  key_path=${key_path//#/%23}
   case "$destination" in
-  *\?*) destination+="&secret-key=$key_dir/key" ;;
-  *) destination+="?secret-key=$key_dir/key" ;;
+  *\?*) destination+="&secret-key=$key_path" ;;
+  *) destination+="?secret-key=$key_path" ;;
   esac
 fi
 unset NIX_CACHE_SIGNING_KEY
